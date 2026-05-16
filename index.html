@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cronômetro & Produtos Pro</title>
+    <style>
+        :root { 
+            --bg-principal: #0b0f19;
+            --bg-card: #151c2c;
+            --bg-input: #1e293b;
+            --cor-texto: #f8fafc;
+            --cor-subtexto: #94a3b8;
+            --accent-cron: #10b981; /* Verde moderno */
+            --accent-prod: #0ea5e9; /* Azul moderno */
+            --cor-alerta: #ef4444; /* Vermelho moderno */
+        }
+
+        body { 
+            margin: 0; 
+            background: var(--bg-principal); 
+            color: var(--cor-texto); 
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            padding: 24px 0;
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        #containerNotificacoes { position: fixed; top: 20px; z-index: 2000; width: 90%; max-width: 440px; }
+        .toast { 
+            background: rgba(30, 41, 59, 0.8); 
+            backdrop-filter: blur(12px); 
+            border: 1px solid rgba(255,255,255,0.08); 
+            padding: 16px; 
+            border-radius: 14px; 
+            text-align: center; 
+            margin-bottom: 10px; 
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.4);
+            animation: fadeIn 0.3s, fadeOut 0.3s 2.7s; 
+            font-weight: 500;
+        }
+        
+        /* Sistema de Abas */
+        .abas-navegacao { 
+            display: flex; 
+            width: 90%; 
+            max-width: 440px; 
+            background: var(--bg-card); 
+            border-radius: 14px; 
+            margin-bottom: 24px; 
+            padding: 6px; 
+            box-sizing: border-box; 
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+        .aba-btn { 
+            flex: 1; 
+            padding: 14px; 
+            background: transparent; 
+            border: none; 
+            color: var(--cor-subtexto); 
+            font-weight: 600; 
+            cursor: pointer; 
+            border-radius: 10px; 
+            transition: all 0.2s ease; 
+            font-size: 0.9rem; 
+        }
+        .aba-btn.ativa { 
+            background: var(--bg-input); 
+            color: var(--cor-texto); 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.25); 
+        }
+        
+        .conteudo-aba { display: none; width: 100%; flex-direction: column; align-items: center; }
+        .conteudo-aba.ativa { display: flex; animation: fadeInAba 0.25s ease-out; }
+
+        /* Painel Principal de Tempo */
+        .painel { text-align: center; width: 90%; max-width: 440px; margin-bottom: 16px; }
+        .relogio { font-size: 2.2rem; font-weight: 700; color: #f59e0b; letter-spacing: -0.5px; opacity: 0.9; }
+        .cronometro { font-size: 4rem; font-weight: 800; color: var(--accent-cron); margin: 16px 0; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+        
+        /* Botões */
+        .btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+        .btn-acao { 
+            padding: 14px; 
+            cursor: pointer; 
+            border: none; 
+            border-radius: 12px; 
+            background: var(--bg-card); 
+            color: var(--cor-texto); 
+            transition: all 0.2s ease; 
+            font-weight: 600; 
+            font-size: 0.85rem;
+            letter-spacing: 0.5px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .btn-acao:hover { background: var(--bg-input); }
+        .btn-acao:active { transform: scale(0.96); }
+        
+        .btn-limpar { 
+            background: rgba(239, 68, 68, 0.15); 
+            padding: 6px 12px; 
+            border: 1px solid rgba(239, 68, 68, 0.2); 
+            color: #fca5a5; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            font-size: 0.75rem; 
+            font-weight: 600; 
+            transition: all 0.2s;
+        }
+        .btn-limpar:hover { background: rgba(239, 68, 68, 0.25); }
+
+        /* Seções e Cards */
+        .secao { 
+            width: 90%; 
+            max-width: 440px; 
+            background: var(--bg-card); 
+            padding: 20px; 
+            border-radius: 16px; 
+            box-sizing: border-box; 
+            box-shadow: 0 4px 20px -2px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+        
+        /* Listas e Histórico */
+        ul { list-style: none; padding: 0; max-height: 220px; overflow-y: auto; margin: 16px 0 0 0; }
+        li { 
+            border-bottom: 1px solid rgba(255,255,255,0.04); 
+            padding: 12px 0; 
+            font-size: 0.9rem; 
+            color: var(--cor-subtexto); 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+        }
+        li b { color: var(--cor-texto); font-variant-numeric: tabular-nums; }
+        
+        /* Formulários e Inputs */
+        .form-produtos { display: grid; grid-template-columns: 1.8fr 1fr; gap: 10px; margin-top: 20px; }
+        .form-produtos-linha2 { display: grid; grid-template-columns: 1.8fr auto; gap: 10px; margin-top: 10px; }
+        .form-produtos input, .form-produtos select, .form-produtos-linha2 select { 
+            background: var(--bg-input); 
+            border: 1px solid rgba(255,255,255,0.05); 
+            padding: 14px; 
+            color: var(--cor-texto); 
+            border-radius: 10px; 
+            outline: none; 
+            font-size: 0.95rem; 
+            width: 100%; 
+            box-sizing: border-box; 
+            transition: border-color 0.2s;
+        }
+        .form-produtos input:focus, .form-produtos select:focus, .form-produtos-linha2 select:focus { 
+            border-color: var(--accent-prod); 
+        }
+        .btn-add { 
+            background: var(--accent-prod); 
+            border: none; 
+            color: #fff; 
+            padding: 0 24px; 
+            border-radius: 10px; 
+            cursor: pointer; 
+            font-weight: 700; 
+            font-size: 1.3rem; 
+            transition: opacity 0.2s;
+        }
+        .btn-add:hover { opacity: 0.9; }
+        
+        /* Tabelas */
+        .container-tabela { width: 100%; overflow-x: auto; margin-top: 16px; }
+        .tabela-produtos { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 340px; }
+        .tabela-produtos th { text-align: left; color: var(--accent-prod); border-bottom: 2px solid rgba(255,255,255,0.06); padding-bottom: 10px; font-weight: 600; font-size: 0.8rem; letter-spacing: 0.5px; text-transform: uppercase; }
+        .tabela-produtos td { padding: 14px 4px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+        .td-sub { font-size: 0.78rem; color: var(--cor-subtexto); display: block; margin-top: 4px; }
+        .td-valor { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--cor-texto); }
+        
+        /* Containers de Resultados Totais */
+        .total-container { 
+            border-top: 1px solid rgba(255,255,255,0.08); 
+            padding-top: 14px; 
+            margin-top: 16px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            font-weight: 700; 
+            color: var(--accent-cron); 
+            font-size: 0.95rem;
+        }
+        .total-container span:last-child { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+        .total-produtos { color: var(--accent-prod); border-top-color: rgba(14, 165, 233, 0.2); }
+
+        /* Animações */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; } }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+        @keyframes fadeInAba { from { opacity: 0; transform: scale(0.99); } to { opacity: 1; transform: scale(1); } }
+        
+        /* Estilização da barra de rolagem */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="containerNotificacoes"></div>
+
+    <div class="abas-navegacao">
+        <button class="aba-btn ativa" onclick="mudarAba('abaCronometro', this)">⏱️ Cronômetro</button>
+        <button class="aba-btn" onclick="mudarAba('abaProdutos', this)">📦 Produtos</button>
+    </div>
+
+    <div id="abaCronometro" class="conteudo-aba ativa">
+        <div class="painel">
+            <div class="relogio" id="txtRelogio">00:00:00</div>
+            <div class="cronometro" id="txtCronometro">00:00.00</div>
+            <div class="btns">
+                <button class="btn-acao" onclick="CronometroPro.start()">INICIAR</button>
+                <button class="btn-acao" onclick="CronometroPro.stop()">PARAR</button>
+                <button class="btn-acao" onclick="saveCron()">SALVAR</button>
+            </div>
+        </div>
+
+        <div class="secao">
+            <div style="display:flex; justify-content: space-between; align-items: center;">
+                <h3 style="margin:0; font-size: 1rem; font-weight: 600;">Histórico de Tempos</h3>
+                <button class="btn-limpar" onclick="limparHistorico()">LIMPAR TUDO</button>
+            </div>
+            <ul id="listaHistorico"></ul>
+            
+            <div class="total-container">
+                <span>TEMPO ACUMULADO</span>
+                <span id="txtTotal">00:00.00</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="abaProdutos" class="conteudo-aba">
+        <div class="secao" style="margin-top: 0;">
+            <div style="display:flex; justify-content: space-between; align-items: center;">
+                <h3 style="margin:0; font-size: 1rem; font-weight: 600; color: var(--cor-texto);">Anotação de Produtos</h3>
+                <button class="btn-limpar" onclick="limparProdutos()">LIMPAR LISTA</button>
+            </div>
+            
+            <div class="form-produtos">
+                <input type="text" id="inputNomeProd" placeholder="Nome do produto ou item">
+                <input type="number" id="inputValorProd" placeholder="Valor R$" step="0.01">
+            </div>
+            <div class="form-produtos-linha2">
+                <select id="selectParcelas">
+                    <option value="1">À Vista</option>
+                    <option value="2">2x (Sem juros)</option>
+                    <option value="3">3x (Sem juros)</option>
+                    <option value="4">4x (Sem juros)</option>
+                    <option value="5">5x (Sem juros)</option>
+                    <option value="6">6x (Sem juros)</option>
+                    <option value="10">10x (Sem juros)</option>
+                    <option value="12">12x (Sem juros)</option>
+                </select>
+                <button class="btn-add" onclick="adicionarProduto()">+</button>
+            </div>
+
+            <div class="container-tabela">
+                <table class="tabela-produtos">
+                    <thead>
+                        <tr>
+                            <th>Produto / Forma</th>
+                            <th style="text-align: right;">Valor Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="corpoTabelaProdutos"></tbody>
+                </table>
+            </div>
+            
+            <div class="total-container total-produtos">
+                <span>SOMA DOS PRODUTOS</span>
+                <span id="txtTotalProdutos">R$ 0,00</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // GERENCIADOR DE ABAS
+        function mudarAba(idAba, botaoAtivo) {
+            document.querySelectorAll('.conteudo-aba').forEach(aba => aba.classList.remove('ativa'));
+            document.querySelectorAll('.aba-btn').forEach(btn => btn.classList.remove('ativa'));
+            document.getElementById(idAba).classList.add('ativa');
+            botaoAtivo.classList.add('ativa');
+        }
+
+        // NOTIFICAÇÕES TOAST
+        function mostrarNotificacao(msg) {
+            const container = document.getElementById('containerNotificacoes');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.innerText = msg;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // LÓGICA DO CRONÔMETRO COM PERSISTÊNCIA COMPLETA
+        const CronometroPro = {
+            startTime: 0, 
+            elapsedTime: 0, 
+            timerInterval: null, 
+            isRunning: false,
+
+            formatTime(ms) {
+                let m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000), c = Math.floor((ms % 1000) / 10);
+                return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(c).padStart(2, '0')}`;
+            },
+
+            start() {
+                if (this.isRunning) return;
+                this.isRunning = true;
+                
+                this.startTime = Date.now() - this.elapsedTime;
+                localStorage.setItem('cron_startTime', this.startTime);
+                localStorage.setItem('cron_isRunning', 'true');
+
+                const update = () => {
+                    if (!this.isRunning) return;
+                    this.elapsedTime = Date.now() - this.startTime;
+                    document.getElementById('txtCronometro').innerText = this.formatTime(this.elapsedTime);
+                    this.timerInterval = requestAnimationFrame(update);
+                };
+                this.timerInterval = requestAnimationFrame(update);
+            },
+
+            stop() {
+                this.isRunning = false;
+                cancelAnimationFrame(this.timerInterval);
+                localStorage.setItem('cron_isRunning', 'false');
+                localStorage.setItem('cron_elapsedTime', this.elapsedTime);
+            },
+
+            restaurarEstado() {
+                const salvoRodando = localStorage.getItem('cron_isRunning') === 'true';
+                const salvoTempoDecorrido = parseFloat(localStorage.getItem('cron_elapsedTime') || '0');
+                const salvoStartTime = parseFloat(localStorage.getItem('cron_startTime') || '0');
+
+                if (salvoRodando && salvoStartTime > 0) {
+                    this.isRunning = true;
+                    this.startTime = salvoStartTime;
+                    
+                    const update = () => {
+                        if (!this.isRunning) return;
+                        this.elapsedTime = Date.now() - this.startTime;
+                        document.getElementById('txtCronometro').innerText = this.formatTime(this.elapsedTime);
+                        this.timerInterval = requestAnimationFrame(update);
+                    };
+                    this.timerInterval = requestAnimationFrame(update);
+                } else if (salvoTempoDecorrido > 0) {
+                    this.elapsedTime = salvoTempoDecorrido;
+                    document.getElementById('txtCronometro').innerText = this.formatTime(this.elapsedTime);
+                }
+            }
+        };
+
+        // HISTÓRICO DO CRONÔMETRO
+        function saveCron() {
+            const tempoMs = CronometroPro.elapsedTime;
+            if(tempoMs === 0) return;
+
+            const registro = {
+                hora: new Date().toLocaleTimeString(),
+                ms: tempoMs
+            };
+            
+            const lista = JSON.parse(localStorage.getItem('hist') || '[]');
+            lista.unshift(registro);
+            localStorage.setItem('hist', JSON.stringify(lista.slice(0, 10)));
+            renderHistorico();
+            mostrarNotificacao("Tempo Salvo!");
+        }
+
+        function limparHistorico() {
+            localStorage.removeItem('hist');
+            localStorage.removeItem('cron_isRunning');
+            localStorage.removeItem('cron_elapsedTime');
+            localStorage.removeItem('cron_startTime');
+            CronometroPro.stop();
+            CronometroPro.elapsedTime = 0;
+            document.getElementById('txtCronometro').innerText = '00:00.00';
+            renderHistorico();
+            mostrarNotificacao("Cronômetro e histórico limpos!");
+        }
+
+        function renderHistorico() {
+            const lista = JSON.parse(localStorage.getItem('hist') || '[]');
+            document.getElementById('listaHistorico').innerHTML = lista
+                .map(item => `<li><span>📅 Sem data / ${item.hora}</span> <b>${CronometroPro.formatTime(item.ms)}</b></li>`)
+                .join('');
+            
+            const totalMs = lista.reduce((acc, item) => acc + item.ms, 0);
+            document.getElementById('txtTotal').innerText = CronometroPro.formatTime(totalMs);
+        }
+
+        // LÓGICA DE PRODUTOS E PARCELAS
+        function adicionarProduto() {
+            const inputNome = document.getElementById('inputNomeProd');
+            const inputValor = document.getElementById('inputValorProd');
+            const selectParcelas = document.getElementById('selectParcelas');
+            
+            const nome = inputNome.value.trim();
+            const valorTotal = parseFloat(inputValor.value);
+            const numParcelas = parseInt(selectParcelas.value);
+
+            if (!nome || isNaN(valorTotal) || valorTotal <= 0) {
+                mostrarNotificacao("Insira um nome e valor válidos!");
+                return;
+            }
+
+            const novoProduto = { nome, valorTotal, parcelas: numParcelas };
+            const listaProdutos = JSON.parse(localStorage.getItem('produtos') || '[]');
+            listaProdutos.push(novoProduto);
+            localStorage.setItem('produtos', JSON.stringify(listaProdutos));
+
+            inputNome.value = '';
+            inputValor.value = '';
+            selectParcelas.value = '1';
+            
+            renderProdutos();
+            mostrarNotificacao("Produto adicionado!");
+        }
+
+        function limparProdutos() {
+            localStorage.removeItem('produtos');
+            renderProdutos();
+            mostrarNotificacao("Lista de produtos limpa!");
+        }
+
+        function formatarDinheiro(valor) {
+            return `R$ ${valor.toFixed(2).replace('.', ',')}`;
+        }
+
+        function renderProdutos() {
+            const listaProdutos = JSON.parse(localStorage.getItem('produtos') || '[]');
+            const corpoTabela = document.getElementById('corpoTabelaProdutos');
+            
+            corpoTabela.innerHTML = listaProdutos
+                .map(p => {
+                    let detalheParcela = "À Vista";
+                    if (p.parcelas > 1) {
+                        let valorParcela = p.valorTotal / p.parcelas;
+                        detalheParcela = `Parcelado em ${p.parcelas}x de ${formatarDinheiro(valorParcela)}`;
+                    }
+
+                    return `
+                        <tr>
+                            <td>
+                                <span style="font-weight: 600; color: var(--cor-texto); font-size: 0.95rem;">${p.nome}</span>
+                                <span class="td-sub">${detalheParcela}</span>
+                            </td>
+                            <td class="td-valor">${formatarDinheiro(p.valorTotal)}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+            const totalDinheiro = listaProdutos.reduce((acc, p) => acc + p.valorTotal, 0);
+            document.getElementById('txtTotalProdutos').innerText = formatarDinheiro(totalDinheiro);
+        }
+
+        // INICIALIZAÇÃO
+        setInterval(() => document.getElementById('txtRelogio').innerText = new Date().toLocaleTimeString(), 1000);
+        CronometroPro.restaurarEstado();
+        renderHistorico();
+        renderProdutos();
+    </script>
+</body>
+</html>
